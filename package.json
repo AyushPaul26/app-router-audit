@@ -1,0 +1,63 @@
+{
+  "name": "app-router-audit",
+  "version": "0.1.0",
+  "description": "Fast, zero-dependency static auditor for Next.js App Router projects (client/server boundaries, env safety, route resilience, and Server Action exports).",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "app-router-audit": "./bin/app-router-audit.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test dist-test/test/*.test.js",
+    "pretest": "tsc -p tsconfig.test.json",
+    "clean": "node -e \"import('node:fs').then(fs=>{fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('dist-test',{recursive:true,force:true});})\"",
+    "prepublishOnly": "npm run clean && npm run typecheck && npm test"
+  },
+  "keywords": [
+    "nextjs",
+    "next",
+    "app-router",
+    "rsc",
+    "react-server-components",
+    "audit",
+    "lint",
+    "cli",
+    "static-analysis",
+    "use-client",
+    "use-server",
+    "typescript"
+  ],
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  },
+  "author": "MikeiasYuri",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MikeiasYuri/app-router-audit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MikeiasYuri/app-router-audit/issues"
+  },
+  "homepage": "https://github.com/MikeiasYuri/app-router-audit#readme"
+}

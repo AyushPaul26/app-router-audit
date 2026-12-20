@@ -1,0 +1,30 @@
+import type { RuleDefinition } from "../types.js";
+import { barrelWildcardReexportRule } from "./barrel-wildcard-reexport.js";
+import { clientDirectiveMisplacedRule } from "./client-directive-misplaced.js";
+import { clientMetadataExportRule } from "./client-metadata-export.js";
+import { clientRootEntryRule } from "./client-root-entry.js";
+import { clientServerOnlyImportRule } from "./client-server-only-import.js";
+import { clientUnnecessaryDirectiveRule } from "./client-unnecessary-directive.js";
+import { envMissingFromExampleRule } from "./env-missing-from-example.js";
+import { envPublicSecretNameRule } from "./env-public-secret-name.js";
+import { routeAndPageConflictRule } from "./route-and-page-conflict.js";
+import { routeImgElementRule } from "./route-img-element.js";
+import { routeMissingErrorBoundaryRule } from "./route-missing-error-boundary.js";
+import { routeMissingLoadingBoundaryRule } from "./route-missing-loading-boundary.js";
+import { useServerNonAsyncExportRule } from "./use-server-non-async-export.js";
+
+export const ALL_RULES: RuleDefinition[] = [
+  clientDirectiveMisplacedRule,
+  clientServerOnlyImportRule,
+  clientMetadataExportRule,
+  useServerNonAsyncExportRule,
+  envPublicSecretNameRule,
+  routeAndPageConflictRule,
+  clientRootEntryRule,
+  envMissingFromExampleRule,
+  routeImgElementRule,
+  clientUnnecessaryDirectiveRule,
+  routeMissingErrorBoundaryRule,
+  routeMissingLoadingBoundaryRule,
+  barrelWildcardReexportRule,
+];

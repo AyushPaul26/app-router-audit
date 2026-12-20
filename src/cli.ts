@@ -1,0 +1,180 @@
+import fs from "node:fs";
+import path from "node:path";
+import { formatGitHub, formatJson, formatPretty, formatRulesList } from "./formatters.js";
+import { ALL_RULES } from "./rules/index.js";
+import { scanProject } from "./scanner.js";
+
+type OutputFormat = "pretty" | "json" | "github";
+type FailOnLevel = "error" | "warn" | "info" | "none";
+
+interface ParsedArgs {
+  targetDir: string;
+  format: OutputFormat;
+  failOn: FailOnLevel;
+  configPath?: string;
+  onlyRules: string[];
+  ignoreRules: string[];
+  listRules: boolean;
+  showHelp: boolean;
+  showVersion: boolean;
+  noColor: boolean;
+}
+
+const HELP_TEXT = `Usage: app-router-audit [directory] [options]
+
+Fast, zero-dependency static auditor for Next.js App Router projects.
+
+Options:
+  -f, --format <type>     Output format: pretty (default), json, github
+      --fail-on <level>   Exit code 1 threshold: error (default), warn, info, none
+  -c, --config <path>     Path to JSON config file
+      --rule <id>         Run only the specified rule (repeatable or comma-separated)
+      --ignore-rule <id>  Skip the specified rule (repeatable or comma-separated)
+      --list-rules        Print all available rules and exit
+      --no-color          Disable ANSI colors in pretty output
+  -v, --version           Print version and exit
+  -h, --help              Show this help message
+
+Examples:
+  npx app-router-audit
+  npx app-router-audit ./my-app --fail-on warn
+  npx app-router-audit --format json > audit.json
+  npx app-router-audit --format github --fail-on error
+`;
+
+function readPackageVersion(): string {
+  try {
+    const pkgUrl = new URL("../package.json", import.meta.url);
+    const pkg = JSON.parse(fs.readFileSync(pkgUrl, "utf8")) as { version?: string };
+    return pkg.version ?? "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+
+function splitRuleIds(value: string): string[] {
+  return value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function parseArgs(argv: string[]): ParsedArgs {
+  const args: ParsedArgs = {
+    targetDir: ".",
+    format: "pretty",
+    failOn: "error",
+    onlyRules: [],
+    ignoreRules: [],
+    listRules: false,
+    showHelp: false,
+    showVersion: false,
+    noColor: Boolean(process.env.NO_COLOR),
+  };
+
+  let positionalSet = false;
+
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i]!;
+    if (token === "-h" || token === "--help") {
+      args.showHelp = true;
+    } else if (token === "-v" || token === "--version") {
+      args.showVersion = true;
+    } else if (token === "--list-rules") {
+      args.listRules = true;
+    } else if (token === "--no-color") {
+      args.noColor = true;
+    } else if (token === "-f" || token === "--format") {
+      const value = argv[++i];
+      if (value !== "pretty" && value !== "json" && value !== "github") {
+        throw new Error(`Invalid format '${value ?? ""}'. Expected pretty, json, or github.`);
+      }
+      args.format = value;
+    } else if (token === "--fail-on") {
+      const value = argv[++i];
+      if (value !== "error" && value !== "warn" && value !== "info" && value !== "none") {
+        throw new Error(`Invalid --fail-on level '${value ?? ""}'. Expected error, warn, info, or none.`);
+      }
+      args.failOn = value;
+    } else if (token === "-c" || token === "--config") {
+      const value = argv[++i];
+      if (!value) throw new Error("Missing path after --config.");
+      args.configPath = value;
+    } else if (token === "--rule") {
+      const value = argv[++i];
+      if (!value) throw new Error("Missing rule ID after --rule.");
+      args.onlyRules.push(...splitRuleIds(value));
+    } else if (token === "--ignore-rule") {
+      const value = argv[++i];
+      if (!value) throw new Error("Missing rule ID after --ignore-rule.");
+      args.ignoreRules.push(...splitRuleIds(value));
+    } else if (token.startsWith("-")) {
+      throw new Error(`Unknown option: ${token}`);
+    } else if (!positionalSet) {
+      args.targetDir = token;
+      positionalSet = true;
+    } else {
+      throw new Error(`Unexpected extra argument: ${token}`);
+    }
+  }
+
+  return args;
+}
+
+export async function runCli(argv: string[]): Promise<number> {
+  let args: ParsedArgs;
+  try {
+    args = parseArgs(argv);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`Error: ${message}\nRun 'app-router-audit --help' for usage.\n`);
+    return 2;
+  }
+
+  if (args.showHelp) {
+    process.stdout.write(HELP_TEXT);
+    return 0;
+  }
+
+  if (args.showVersion) {
+    process.stdout.write(`${readPackageVersion()}\n`);
+    return 0;
+  }
+
+  if (args.listRules) {
+    process.stdout.write(`${formatRulesList(ALL_RULES)}\n`);
+    return 0;
+  }
+
+  const rootDir = path.resolve(args.targetDir);
+  if (!fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) {
+    process.stderr.write(`Error: Directory not found: ${rootDir}\n`);
+    return 2;
+  }
+
+  try {
+    const result = scanProject({
+      rootDir,
+      configPath: args.configPath,
+      failOn: args.failOn,
+      onlyRules: args.onlyRules,
+      ignoreRules: args.ignoreRules,
+    });
+
+    if (args.format === "json") {
+      process.stdout.write(`${formatJson(result)}\n`);
+    } else if (args.format === "github") {
+      const output = formatGitHub(result);
+      if (output) process.stdout.write(`${output}\n`);
+    } else {
+      const useColor = !args.noColor && Boolean(process.stdout.isTTY);
+      process.stdout.write(`${formatPretty(result, useColor)}\n`);
+    }
+
+    return result.passed ? 0 : 1;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`Error: ${message}\n`);
+    return 2;
+  }
+}

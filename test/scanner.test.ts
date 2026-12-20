@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, it } from "node:test";
+import { scanProject } from "../src/scanner.js";
+
+const tempDirs: string[] = [];
+
+function createFixture(files: Record<string, string>): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "app-router-audit-"));
+  tempDirs.push(dir);
+  for (const [relPath, content] of Object.entries(files)) {
+    const full = path.join(dir, relPath);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, content, "utf8");
+  }
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("scanProject", () => {
+  it("detects transitive server-only import via tsconfig alias and respects 'use server' RPC boundary", () => {
+    const root = createFixture({
+      "tsconfig.json": JSON.stringify({
+        compilerOptions: {
+          baseUrl: ".",
+          paths: { "@/*": ["src/*"] },
+        },
+      }),
+      "src/lib/db.ts": "import 'server-only';\nexport const db = {};\n",
+      "src/lib/shared.ts": "import { db } from '@/lib/db';\nexport const getDb = () => db;\n",
+      "src/lib/actions.ts": "'use server';\nimport 'node:fs';\nexport async function save() { return true; }\n",
+      "src/components/BadClient.tsx": [
+        "'use client';",
+        "import { useState } from 'react';",
+        "import { getDb } from '@/lib/shared';",
+        "export function BadClient() { useState(0); return String(getDb()); }",
+      ].join("\n"),
+      "src/components/GoodClient.tsx": [
+        "'use client';",
+        "import { useState } from 'react';",
+        "import { save } from '@/lib/actions';",
+        "import type { Dirent } from 'node:fs';",
+        "export function GoodClient(_d?: Dirent) { useState(0); return <button onClick={() => save()}>Save</button>; }",
+      ].join("\n"),
+    });
+
+    const result = scanProject({ rootDir: root });
+    const boundaryFindings = result.findings.filter((f) => f.ruleId === "client-server-only-import");
+    assert.equal(boundaryFindings.length, 1);
+    assert.equal(boundaryFindings[0]?.file, "src/components/BadClient.tsx");
+    assert.deepEqual(boundaryFindings[0]?.chain, [
+      "src/components/BadClient.tsx",
+      "src/lib/shared.ts",
+      "src/lib/db.ts",
+      "server-only",
+    ]);
+  });
+
+  it("flags metadata exports, misplaced directives, invalid server action exports, and page/route conflicts", () => {
+    const root = createFixture({
+      "app/layout.tsx": [
+        "'use client';",
+        "export const metadata = { title: 'Oops' };",
+        "export default function Layout({ children }: { children: React.ReactNode }) { return <html><body>{children}</body></html>; }",
+      ].join("\n"),
+      "app/dashboard/page.tsx": "export default async function Page() { return <div />; }\n",
+      "app/dashboard/route.ts": "export async function GET() { return new Response('ok'); }\n",
+      "app/components/Late.tsx": "import React from 'react';\n'use client';\nexport function Late() { return <div />; }\n",
+      "app/actions.ts": [
+        "'use server';",
+        "export const ALLOWED = async () => 'ok';",
+        "export const BAD_CONST = 123;",
+        "export function badSync() { return 1; }",
+      ].join("\n"),
+    });
+
+    const result = scanProject({ rootDir: root });
+    const ids = new Set(result.findings.map((f) => f.ruleId));
+
+    assert.ok(ids.has("client-metadata-export"));
+    assert.ok(ids.has("client-root-entry"));
+    assert.ok(ids.has("route-and-page-conflict"));
+    assert.ok(ids.has("client-directive-misplaced"));
+    assert.ok(ids.has("use-server-non-async-export"));
+    assert.ok(ids.has("route-missing-error-boundary"));
+    assert.ok(ids.has("route-missing-loading-boundary"));
+
+    const serverActionFindings = result.findings.filter(
+      (f) => f.ruleId === "use-server-non-async-export",
+    );
+    assert.equal(serverActionFindings.length, 2);
+  });
+
+  it("handles env rules without false positives on public publishable keys", () => {
+    const root = createFixture({
+      ".env.example": "KNOWN_VAR=\nNEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=\n",
+      "app/config.ts": [
+        "export const a = process.env.KNOWN_VAR;",
+        "export const b = process.env.NODE_ENV;",
+        "export const c = process.env.MISSING_API_URL;",
+        "export const d = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;",
+        "export const e = process.env.NEXT_PUBLIC_STRIPE_SECRET;",
+      ].join("\n"),
+    });
+
+    const result = scanProject({ rootDir: root });
+    const secretFindings = result.findings.filter((f) => f.ruleId === "env-public-secret-name");
+    assert.equal(secretFindings.length, 1);
+    assert.match(secretFindings[0]!.message, /NEXT_PUBLIC_STRIPE_SECRET/);
+
+    const missingFindings = result.findings.filter((f) => f.ruleId === "env-missing-from-example");
+    assert.deepEqual(
+      missingFindings.map((f) => f.message.match(/'([^']+)'/)?.[1]).sort(),
+      ["MISSING_API_URL", "NEXT_PUBLIC_STRIPE_SECRET"],
+    );
+  });
+
+  it("respects inline suppressions, ancestor boundaries, client packages, and barrel detection", () => {
+    const root = createFixture({
+      "app/error.tsx": "'use client';\nexport default function ErrorPage() { return <p>Err</p>; }\n",
+      "app/loading.tsx": "export default function Loading() { return <p>Loading</p>; }\n",
+      "app/nested/page.tsx": [
+        "export default async function NestedPage() {",
+        "  // app-router-audit-ignore-next-line route-img-element",
+        "  return <img src='/ok.png' alt='ok' />;",
+        "}",
+      ].join("\n"),
+      "components/MotionBox.tsx": [
+        "'use client';",
+        "import { motion } from 'framer-motion';",
+        "export function MotionBox() { return <motion.div />; }",
+      ].join("\n"),
+      "components/StaticClient.tsx": [
+        "'use client';",
+        "export function StaticClient() { return <p>Hello</p>; }",
+      ].join("\n"),
+      "lib/index.ts": [
+        "export * from './a';",
+        "export * from './b';",
+        "export * from './c';",
+      ].join("\n"),
+    });
+
+    const result = scanProject({ rootDir: root });
+    const ids = result.findings.map((f) => f.ruleId);
+
+    assert.equal(ids.includes("route-img-element"), false);
+    assert.equal(ids.includes("route-missing-error-boundary"), false);
+    assert.equal(ids.includes("route-missing-loading-boundary"), false);
+    assert.ok(ids.includes("barrel-wildcard-reexport"));
+
+    const unnecessary = result.findings.filter((f) => f.ruleId === "client-unnecessary-directive");
+    assert.equal(unnecessary.length, 1);
+    assert.equal(unnecessary[0]?.file, "components/StaticClient.tsx");
+    assert.equal(result.passed, true);
+  });
+
+  it("applies custom JSON config overrides", () => {
+    const root = createFixture({
+      "app-router-audit.config.json": JSON.stringify({
+        rules: {
+          "route-img-element": "error",
+          "route-missing-error-boundary": "off",
+        },
+      }),
+      "app/page.tsx": "export default function Page() { return <img src='/a.png' alt='a' />; }\n",
+    });
+
+    const result = scanProject({ rootDir: root });
+    assert.equal(result.passed, false);
+    assert.equal(result.summary.errors, 1);
+    assert.equal(result.findings[0]?.ruleId, "route-img-element");
+    assert.equal(result.findings[0]?.severity, "error");
+    assert.equal(
+      result.findings.some((f) => f.ruleId === "route-missing-error-boundary"),
+      false,
+    );
+  });
+});
