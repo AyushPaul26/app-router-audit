@@ -1,5 +1,11 @@
 import type { Finding, RuleDefinition } from "../types.js";
 
+const INTERNAL_ENV_PREFIXES = ["NEXT_PRIVATE_", "NEXT_OTEL_", "__NEXT_"];
+
+function isInternalFrameworkEnv(name: string): boolean {
+  return INTERNAL_ENV_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
 export const envMissingFromExampleRule: RuleDefinition = {
   id: "env-missing-from-example",
   defaultSeverity: "warn",
@@ -16,6 +22,7 @@ export const envMissingFromExampleRule: RuleDefinition = {
       const reportedInFile = new Set<string>();
       for (const usage of file.parsed.envUsages) {
         if (ignored.has(usage.name)) continue;
+        if (isInternalFrameworkEnv(usage.name)) continue;
         if (ctx.envExampleKeys.has(usage.name)) continue;
         if (reportedInFile.has(usage.name)) continue;
         reportedInFile.add(usage.name);

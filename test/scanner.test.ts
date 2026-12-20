@@ -184,4 +184,28 @@ describe("scanProject", () => {
       false,
     );
   });
+
+  it("skips gitignored folders, custom Next.js build output dirs, minified files, and internal NEXT_PRIVATE_* env vars", () => {
+    const root = createFixture({
+      ".gitignore": "generated-out/\n",
+      ".env.example": "APP_URL=\n",
+      "generated-out/index.ts": "export const x = process.env.IGNORED_GEN_VAR;\n",
+      "custom-build/BUILD_ID": "abc123",
+      "custom-build/server/app/page.js": "export const y = process.env.CUSTOM_BUILD_VAR;\n",
+      "custom-build/static/chunk.js": "",
+      "public/vendor.min.js": "console.log(process.env.MINIFIED_VAR);\n",
+      "app/page.tsx": [
+        "export const a = process.env.NEXT_PRIVATE_DEBUG_MODE;",
+        "export const b = process.env.APP_URL;",
+        "export default function Page() { return <p>ok</p>; }",
+      ].join("\n"),
+    });
+
+    const result = scanProject({ rootDir: root });
+    assert.equal(result.summary.filesScanned, 1);
+    assert.equal(
+      result.findings.some((f) => f.ruleId === "env-missing-from-example"),
+      false,
+    );
+  });
 });

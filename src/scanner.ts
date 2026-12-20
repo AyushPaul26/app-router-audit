@@ -21,7 +21,53 @@ function toPosix(filePath: string): string {
   return filePath.split(path.sep).join("/");
 }
 
-function walkSourceFiles(dir: string, ignoreDirs: Set<string>, out: string[]): void {
+function isNextBuildOutputDir(dirPath: string): boolean {
+  try {
+    return (
+      fs.existsSync(path.join(dirPath, "BUILD_ID")) &&
+      fs.existsSync(path.join(dirPath, "server")) &&
+      fs.existsSync(path.join(dirPath, "static"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+function loadGitignoredRelPaths(rootDir: string): Set<string> {
+  const ignored = new Set<string>();
+  const gitignorePath = path.join(rootDir, ".gitignore");
+  if (!fs.existsSync(gitignorePath)) return ignored;
+  try {
+    const content = fs.readFileSync(gitignorePath, "utf8");
+    for (const rawLine of content.split(/\r?\n/)) {
+      let line = rawLine.trim();
+      if (!line || line.startsWith("#") || line.startsWith("!")) continue;
+      // Only handle simple directory/path entries without glob wildcards
+      if (/[*?[\]]/.test(line)) continue;
+      line = line.replace(/^\/+/, "").replace(/\/+$/, "");
+      if (!line || line.includes("..")) continue;
+      ignored.add(toPosix(line));
+    }
+  } catch {
+    return ignored;
+  }
+  return ignored;
+}
+
+function isGitignored(relPosix: string, gitignored: Set<string>): boolean {
+  if (gitignored.has(relPosix)) return true;
+  const base = path.posix.basename(relPosix);
+  if (gitignored.has(base)) return true;
+  return false;
+}
+
+function walkSourceFiles(
+  dir: string,
+  rootDir: string,
+  ignoreDirs: Set<string>,
+  gitignored: Set<string>,
+  out: string[],
+): void {
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -30,16 +76,23 @@ function walkSourceFiles(dir: string, ignoreDirs: Set<string>, out: string[]): v
   }
 
   for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    const relPosix = toPosix(path.relative(rootDir, fullPath));
+
     if (entry.isDirectory()) {
       if (ignoreDirs.has(entry.name)) continue;
-      walkSourceFiles(path.join(dir, entry.name), ignoreDirs, out);
+      if (isGitignored(relPosix, gitignored)) continue;
+      if (isNextBuildOutputDir(fullPath)) continue;
+      walkSourceFiles(fullPath, rootDir, ignoreDirs, gitignored, out);
       continue;
     }
     if (!entry.isFile()) continue;
     const ext = path.extname(entry.name);
     if (!SOURCE_EXTENSIONS.has(ext)) continue;
     if (entry.name.endsWith(".d.ts")) continue;
-    out.push(path.join(dir, entry.name));
+    if (/\.min\.(?:m|c)?js$/.test(entry.name)) continue;
+    if (isGitignored(relPosix, gitignored)) continue;
+    out.push(fullPath);
   }
 }
 
@@ -165,8 +218,9 @@ const SEVERITY_RANK: Record<Severity, number> = {
 export function createProjectContext(rootDir: string, config: AuditConfig): ProjectContext {
   const resolvedRoot = path.resolve(rootDir);
   const ignoreDirs = new Set(config.ignore);
+  const gitignored = loadGitignoredRelPaths(resolvedRoot);
   const absPaths: string[] = [];
-  walkSourceFiles(resolvedRoot, ignoreDirs, absPaths);
+  walkSourceFiles(resolvedRoot, resolvedRoot, ignoreDirs, gitignored, absPaths);
 
   const absToRel = new Map<string, string>();
   const fileSet = new Set<string>();
