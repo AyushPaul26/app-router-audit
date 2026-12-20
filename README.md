@@ -1,5 +1,10 @@
 # app-router-audit
 
+[![CI](https://github.com/MikeiasYuri/app-router-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/MikeiasYuri/app-router-audit/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/app-router-audit.svg)](https://www.npmjs.com/package/app-router-audit)
+[![npm downloads](https://img.shields.io/npm/dm/app-router-audit.svg)](https://www.npmjs.com/package/app-router-audit)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
 Fast, zero-dependency static auditor for **Next.js App Router** projects.
 
 Scans your source files directly (no `next build` required) to catch client/server boundary leaks, misplaced directives, invalid Server Action exports, risky `NEXT_PUBLIC_` variables, missing route boundaries, and performance pitfalls.
@@ -30,8 +35,6 @@ npx app-router-audit --format github --fail-on error
 # List all rules
 npx app-router-audit --list-rules
 ```
-
-> **Note:** Until this package is published to npm, run it locally from source with `npm install && npm run build && node bin/app-router-audit.js <path-to-nextjs-app>`.
 
 ## Rules
 
