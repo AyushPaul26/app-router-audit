@@ -13,7 +13,7 @@
     }
   },
   "bin": {
-    "app-router-audit": "./bin/app-router-audit.js"
+    "app-router-audit": "bin/app-router-audit.js"
   },
   "files": [
     "bin",
@@ -54,7 +54,7 @@
   "author": "MikeiasYuri",
   "repository": {
     "type": "git",
-    "url": "https://github.com/MikeiasYuri/app-router-audit.git"
+    "url": "git+https://github.com/MikeiasYuri/app-router-audit.git"
   },
   "bugs": {
     "url": "https://github.com/MikeiasYuri/app-router-audit/issues"
