@@ -163,6 +163,58 @@ describe("scanProject", () => {
     assert.equal(result.passed, true);
   });
 
+  it("flags a conflicting parameter once even when several pages use it", () => {
+    const rootDir = createFixture({
+      "app/users/[id]/page.tsx": "",
+      "app/users/[userId]/edit/page.tsx": "",
+      "app/users/[userId]/settings/page.tsx": "",
+    });
+    const result = scanProject({ rootDir, onlyRules: ["route-duplicate-dynamic-param"] });
+    assert.equal(result.findings.length, 1);
+    const finding = result.findings[0]!;
+    assert.equal(finding.severity, "error");
+    assert.equal(finding.category, "routing");
+    assert.match(finding.message, /\[id\]/);
+    assert.match(finding.message, /\[userId\]/);
+  });
+
+  it("checks nested parameters across groups and parallel slots in src/app", () => {
+    const rootDir = createFixture({
+      "src/app/(public)/teams/[team]/users/[id]/page.tsx": "",
+      "src/app/(admin)/teams/[team]/@panel/users/[userId]/edit/page.tsx": "",
+    });
+    const result = scanProject({ rootDir, onlyRules: ["route-duplicate-dynamic-param"] });
+    assert.equal(result.findings.length, 1);
+    assert.match(result.findings[0]!.message, /\[userId\]/);
+  });
+
+  for (const [first, second] of [["[...slug]", "[...path]"], ["[[...slug]]", "[[...path]]"]]) {
+    it(`flags conflicting ${first} and ${second} route handlers`, () => {
+      const rootDir = createFixture({
+        [`app/api/${first}/route.ts`]: "",
+        [`app/api/${second}/route.ts`]: "",
+      });
+      const result = scanProject({ rootDir, onlyRules: ["route-duplicate-dynamic-param"] });
+      assert.equal(result.findings.length, 1);
+    });
+  }
+
+  it("allows consistent names, distinct prefixes and different parameter kinds", () => {
+    const rootDir = createFixture({
+      "app/(public)/users/[id]/page.tsx": "",
+      "app/(admin)/users/[id]/edit/page.tsx": "",
+      "app/users/[id]/posts/[postId]/page.tsx": "",
+      "app/(admin)/teams/[team]/page.tsx": "",
+      "app/users/[...rest]/page.tsx": "",
+      "app/docs/[id]/page.tsx": "",
+      "app/docs/[[...slug]]/page.tsx": "",
+      "app/users/[unused]/layout.tsx": "",
+      "app/users/[other]/_private/page.tsx": "",
+    });
+    const result = scanProject({ rootDir, onlyRules: ["route-duplicate-dynamic-param"] });
+    assert.deepEqual(result.findings, []);
+  });
+
   it("flags an app root without not-found, and stays quiet when one exists or there is no app dir", () => {
     const missing = createFixture({
       "app/layout.tsx":
