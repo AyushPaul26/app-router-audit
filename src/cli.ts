@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { formatGitHub, formatJson, formatPretty, formatRulesList } from "./formatters.js";
+import { formatCompact, formatGitHub, formatJson, formatPretty, formatRulesList } from "./formatters.js";
 import { ALL_RULES } from "./rules/index.js";
 import { scanProject } from "./scanner.js";
 
-type OutputFormat = "pretty" | "json" | "github";
+type OutputFormat = "pretty" | "json" | "github" | "compact";
 type FailOnLevel = "error" | "warn" | "info" | "none";
 
 interface ParsedArgs {
@@ -27,7 +27,7 @@ const HELP_TEXT = `Usage: app-router-audit [directory] [options]
 Fast, zero-dependency static auditor for Next.js App Router projects.
 
 Options:
-  -f, --format <type>     Output format: pretty (default), json, github
+  -f, --format <type>     Output format: pretty (default), json, github, compact
       --fail-on <level>   Exit code 1 threshold: error (default), warn, info, none
   -c, --config <path>     Path to JSON config file
       --rule <id>         Run only the specified rule (repeatable or comma-separated)
@@ -97,8 +97,8 @@ function parseArgs(argv: string[]): ParsedArgs {
       args.quiet = true;
     } else if (token === "-f" || token === "--format") {
       const value = argv[++i];
-      if (value !== "pretty" && value !== "json" && value !== "github") {
-        throw new Error(`Invalid format '${value ?? ""}'. Expected pretty, json, or github.`);
+      if (value !== "pretty" && value !== "json" && value !== "github" && value !== "compact") {
+        throw new Error(`Invalid format '${value ?? ""}'. Expected pretty, json, github, or compact.`);
       }
       args.format = value;
     } else if (token === "--fail-on") {
@@ -212,8 +212,8 @@ export async function runCli(argv: string[]): Promise<number> {
 
     if (args.format === "json") {
       process.stdout.write(`${formatJson(result)}\n`);
-    } else if (args.format === "github") {
-      const output = formatGitHub(displayResult);
+    } else if (args.format === "github" || args.format === "compact") {
+      const output = args.format === "github" ? formatGitHub(displayResult) : formatCompact(displayResult);
       if (output) process.stdout.write(`${output}\n`);
     } else {
       const useColor = !args.noColor && Boolean(process.stdout.isTTY);

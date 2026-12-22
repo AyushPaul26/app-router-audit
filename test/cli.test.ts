@@ -42,6 +42,7 @@ describe("CLI", () => {
     assert.equal(help.status, 0);
     assert.match(help.stdout, /Usage: app-router-audit/);
     assert.match(help.stdout, /--init/);
+    assert.match(help.stdout, /--format[^\n]*\bcompact\b/);
 
     const version = runBin(["--version"]);
     assert.equal(version.status, 0);
@@ -82,6 +83,51 @@ describe("CLI", () => {
 
     const badFlag = runBin(["--nope"]);
     assert.equal(badFlag.status, 2);
+  });
+
+  it("writes one compact line per finding with no summary", () => {
+    const dir = createTempProject({
+      "app/page.tsx": "export default function Page() { return <img src='/x.png' alt='x' />; }\n",
+    });
+    const json = runBin([dir, "--format", "json"]);
+    assert.equal(json.status, 0, json.stderr);
+    const { findings } = JSON.parse(json.stdout) as {
+      findings: Array<{
+        file: string; line: number; column: number; severity: string; ruleId: string; message: string;
+      }>;
+    };
+    assert.ok(findings.length > 1);
+    const lines = findings.map((f) =>
+      `${f.file}:${f.line}:${f.column} ${f.severity} [${f.ruleId}] ${f.message}\n`,
+    );
+
+    const compact = runBin([dir, "-f", "compact"]);
+    assert.equal(compact.status, 0, compact.stderr);
+    assert.equal(compact.stdout, lines.join(""));
+  });
+
+  it("writes nothing in compact mode when there are no findings", () => {
+    const dir = createTempProject({});
+    const compact = runBin([dir, "--format", "compact"]);
+    assert.equal(compact.status, 0, compact.stderr);
+    assert.equal(compact.stdout, "");
+  });
+
+  it("filters compact output with --quiet without changing the failure threshold", () => {
+    const dir = createTempProject({
+      "app/page.tsx": "export default function Page() { return <img src='/x.png' alt='x' />; }\n",
+      "app/bad.tsx": "'use client';\nexport const metadata = { title: 'Oops' };\n",
+    });
+
+    const errorsOnly = runBin([dir, "--quiet", "--format", "compact"]);
+    assert.equal(errorsOnly.status, 1, errorsOnly.stderr);
+    assert.match(errorsOnly.stdout, /^app\/bad\.tsx:2:\d+ error \[client-metadata-export\] [^\r\n]+\n$/);
+
+    const hiddenWarning = runBin([
+      dir, "--rule", "route-img-element", "--quiet", "--fail-on", "warn", "--format", "compact",
+    ]);
+    assert.equal(hiddenWarning.status, 1, hiddenWarning.stderr);
+    assert.equal(hiddenWarning.stdout, "");
   });
 
   it("creates a starter config with --init and refuses to overwrite an existing file", () => {

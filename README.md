@@ -72,7 +72,7 @@ npx app-router-audit --list-rules
 Usage: app-router-audit [directory] [options]
 
 Options:
-  -f, --format <type>     Output format: pretty (default), json, github
+  -f, --format <type>     Output format: pretty (default), json, github, compact
       --fail-on <level>   Exit code 1 threshold: error (default), warn, info, none
   -c, --config <path>     Path to JSON config file
       --rule <id>         Run only the specified rule (repeatable or comma-separated)
@@ -84,6 +84,11 @@ Options:
   -v, --version           Print version and exit
   -h, --help              Show this help message
 ```
+
+`--format compact` prints one `file:line:col severity [ruleId] message` line per
+finding for quickfix lists and CI logs. It produces no output when there are no
+findings to display. Use `--quiet` to print only errors; the exit code still
+follows `--fail-on`.
 
 ### Exit Codes
 

@@ -71,6 +71,12 @@ export function formatJson(result: ScanResult): string {
   return JSON.stringify(result, null, 2);
 }
 
+export function formatCompact(result: ScanResult): string {
+  return result.findings.map((f) =>
+    `${f.file}:${f.line}:${f.column} ${f.severity} [${f.ruleId}] ${f.message}`.replace(/[\r\n]+/g, " "),
+  ).join("\n");
+}
+
 function escapeGitHubAnnotation(value: string): string {
   return value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 }
