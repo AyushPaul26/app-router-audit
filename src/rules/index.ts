@@ -7,6 +7,7 @@ import { clientServerOnlyImportRule } from "./client-server-only-import.js";
 import { clientUnnecessaryDirectiveRule } from "./client-unnecessary-directive.js";
 import { envMissingFromExampleRule } from "./env-missing-from-example.js";
 import { envPublicSecretNameRule } from "./env-public-secret-name.js";
+import { routeApiMissingHttpExportRule } from "./route-api-missing-http-export.js";
 import { routeAndPageConflictRule } from "./route-and-page-conflict.js";
 import { routeDuplicateDynamicParamRule } from "./route-duplicate-dynamic-param.js";
 import { routeImgElementRule } from "./route-img-element.js";
@@ -31,4 +32,5 @@ export const ALL_RULES: RuleDefinition[] = [
   routeMissingLoadingBoundaryRule,
   routeMissingNotFoundRule,
   barrelWildcardReexportRule,
+  routeApiMissingHttpExportRule,
 ];
