@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- `--init` CLI flag to generate a starter `app-router-audit.config.json` (uses `flag: "wx"` so existing files are never overwritten). Contributed by [@brevitywithorion](https://github.com/brevitywithorion) in [#9](https://github.com/MikeiasYuri/app-router-audit/pull/9).
+- New `route-api-missing-http-export` rule (`error`, `routing`): detects App Router `route.*` files exporting no HTTP method handler. Contributed by [@brevitywithorion](https://github.com/brevitywithorion) in [#10](https://github.com/MikeiasYuri/app-router-audit/pull/10).
+- New `client-async-component` rule (`error`, `boundary`): detects `async` components exported from `'use client'` modules. Contributed by [@brevitywithorion](https://github.com/brevitywithorion) in [#11](https://github.com/MikeiasYuri/app-router-audit/pull/11).
+- New `client-heavy-package-import` rule (`warn`, `performance`): warns when a `'use client'` module (directly or transitively) imports the root `lodash` or `moment` entry. Contributed by [@brevitywithorion](https://github.com/brevitywithorion) in [#12](https://github.com/MikeiasYuri/app-router-audit/pull/12).
+- New `route-missing-metadata` rule (`info`, `config`): reports Server Component `page.*` files where neither the page nor any ancestor `layout.*` exports `metadata` or `generateMetadata`. Contributed by [@brevitywithorion](https://github.com/brevitywithorion) in [#13](https://github.com/MikeiasYuri/app-router-audit/pull/13).
+- New `route-duplicate-dynamic-param` rule (`error`, `routing`): detects conflicting dynamic segment parameter names at the same URL prefix (ignoring route groups, parallel slots, and private folders). Contributed by [@Eljees](https://github.com/Eljees) in [#14](https://github.com/MikeiasYuri/app-router-audit/pull/14).
+
+### Fixed
+
+- Restored `route-missing-metadata` unit tests in `test/scanner.test.ts` that were dropped during conflict resolution on [#13](https://github.com/MikeiasYuri/app-router-audit/pull/13).
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
