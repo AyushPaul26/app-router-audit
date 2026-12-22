@@ -1,4 +1,5 @@
 import type { RuleDefinition } from "../types.js";
+import { clientHeavyPackageImportRule } from "./client-heavy-package-import.js";
 import { clientAsyncComponentRule } from "./client-async-component.js";
 import { barrelWildcardReexportRule } from "./barrel-wildcard-reexport.js";
 import { clientDirectiveMisplacedRule } from "./client-directive-misplaced.js";
@@ -33,6 +34,7 @@ export const ALL_RULES: RuleDefinition[] = [
   routeMissingLoadingBoundaryRule,
   routeMissingNotFoundRule,
   barrelWildcardReexportRule,
+  clientHeavyPackageImportRule,
   clientAsyncComponentRule,
   routeApiMissingHttpExportRule,
 ];
