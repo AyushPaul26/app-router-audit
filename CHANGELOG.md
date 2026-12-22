@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-22
+
+### Added
+
+- New `route-missing-default-export` rule (`error`, `routing`): detects App Router `page.*` and `layout.*` files missing a runtime default export (handles named default exports and ignores comments). Contributed by [@olaf6630](https://github.com/olaf6630) in [#25](https://github.com/MikeiasYuri/app-router-audit/pull/25).
+- New `client-route-segment-config` rule (`error`, `boundary`): flags `'use client'` App Router files (`page.*`, `layout.*`, `route.*`) exporting Next.js route segment config constants. Contributed by [@olaf6630](https://github.com/olaf6630) in [#26](https://github.com/MikeiasYuri/app-router-audit/pull/26).
+- New `route-metadata-in-route-handler` rule (`warn`, `routing`): flags App Router `route.*` files exporting `metadata`, `generateMetadata`, or `viewport`. Contributed by [@olaf6630](https://github.com/olaf6630) in [#27](https://github.com/MikeiasYuri/app-router-audit/pull/27).
+- `--quiet` (`-q`) CLI flag to print only `error` findings while preserving summaries and `--fail-on` exit codes. Contributed by [@olaf6630](https://github.com/olaf6630) in [#24](https://github.com/MikeiasYuri/app-router-audit/pull/24).
+- `--format compact` (`-f compact`) CLI output format printing one single-line entry per finding (strips newlines, respects `--quiet`, emits nothing when empty). Contributed by [@Eljees](https://github.com/Eljees) in [#36](https://github.com/MikeiasYuri/app-router-audit/pull/36).
+- Added 10 strictly Node-only `node:*` builtins (`node:os`, `node:http`, `node:https`, `node:zlib`, `node:async_hooks`, `node:v8`, `node:vm`, `node:module`, `node:perf_hooks`, `node:diagnostics_channel`) to `DEFAULT_SERVER_ONLY_PACKAGES`. Contributed by [@Song-d-s](https://github.com/Song-d-s) in [#35](https://github.com/MikeiasYuri/app-router-audit/pull/35).
+- Unit test suite for `loadConfig` in `test/config.test.ts`. Contributed by [@olaf6630](https://github.com/olaf6630) in [#23](https://github.com/MikeiasYuri/app-router-audit/pull/23).
+
+### Fixed
+
+- Ignored `export type` and `export interface` HTTP method names in `route-api-missing-http-export`. Contributed by [@olaf6630](https://github.com/olaf6630) in [#22](https://github.com/MikeiasYuri/app-router-audit/pull/22).
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
