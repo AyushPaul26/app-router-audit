@@ -117,6 +117,38 @@ describe("CLI", () => {
     }
   });
 
+  it("rejects every unknown rule ID before scanning", () => {
+    const dir = createTempProject({
+      "app/page.tsx": "export default function Page() { return <img src='/x.png' alt='x' />; }\n",
+    });
+    for (const [args, invalid] of [
+      [["--rule", "rout-img-element"], ["rout-img-element"]],
+      [["--ignore-rule", "not-a-rule"], ["not-a-rule"]],
+      [["--rule", "route-img-element, typo-one", "--rule=typo-two"], ["typo-one", "typo-two"]],
+      [["--ignore-rule=route-img-element,typo-three", "--ignore-rule", "typo-four"], ["typo-three", "typo-four"]],
+      [["--rule", "typo-five", "--ignore-rule", "typo-six"], ["typo-five", "typo-six"]],
+    ] as const) {
+      const result = runBin([dir, "--format", "json", ...args]);
+      assert.equal(result.status, 2, result.stderr);
+      assert.equal(result.stdout, "");
+      for (const id of invalid) assert.ok(result.stderr.includes(id), result.stderr);
+    }
+  });
+
+  it("preserves valid repeated and comma-separated rule filters", () => {
+    const dir = createTempProject({
+      "app/page.tsx": "export default function Page() { return <img src='/x.png' alt='x' />; }\n",
+    });
+    const result = runBin([
+      dir, "--format=json", "--rule", "route-img-element, route-missing-metadata",
+      "--rule=route-and-page-conflict", "--ignore-rule", "route-and-page-conflict,route-missing-metadata",
+      "--ignore-rule=client-metadata-export",
+    ]);
+    assert.equal(result.status, 0, result.stderr);
+    const parsed = JSON.parse(result.stdout) as { findings: Array<{ ruleId: string }> };
+    assert.deepEqual(parsed.findings.map((finding) => finding.ruleId), ["route-img-element"]);
+  });
+
   it("returns exit code 2 for missing directory or invalid flag", () => {
     const missing = runBin(["./definitely-does-not-exist-xyz-123"]);
     assert.equal(missing.status, 2);

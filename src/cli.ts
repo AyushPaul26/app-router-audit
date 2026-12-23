@@ -132,6 +132,16 @@ function parseArgs(argv: string[]): ParsedArgs {
     }
   }
 
+  const knownRuleIds = new Set(ALL_RULES.map((rule) => rule.id));
+  const unknownRules = [...new Set(args.onlyRules.filter((id) => !knownRuleIds.has(id)))];
+  const unknownIgnored = [...new Set(args.ignoreRules.filter((id) => !knownRuleIds.has(id)))];
+  const errors: string[] = [];
+  if (unknownRules.length > 0) errors.push(`--rule: ${unknownRules.join(", ")}`);
+  if (unknownIgnored.length > 0) errors.push(`--ignore-rule: ${unknownIgnored.join(", ")}`);
+  if (errors.length > 0) {
+    throw new Error(`Unknown rule ID(s) for ${errors.join("; ")}. Use --list-rules to see valid IDs.`);
+  }
+
   return args;
 }
 

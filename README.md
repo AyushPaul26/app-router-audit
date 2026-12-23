@@ -86,6 +86,7 @@ Options:
 ```
 
 Options that take a value also accept `--option=value` (for example, `--format=json`).
+Unknown IDs in `--rule` or `--ignore-rule` are reported on stderr and exit with code 2 before scanning.
 
 `--format compact` prints one `file:line:col severity [ruleId] message` line per
 finding for quickfix lists and CI logs. It produces no output when there are no
